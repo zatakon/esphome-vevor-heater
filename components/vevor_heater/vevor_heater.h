@@ -3,6 +3,8 @@
 #include "esphome/core/component.h"
 #include "esphome/core/automation.h"
 #include "esphome/core/hal.h"
+#include "esphome/core/macros.h"
+#include "esphome/core/version.h"
 #include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "esphome/components/binary_sensor/binary_sensor.h"
@@ -433,9 +435,17 @@ class VevorPrimingSwitch : public switch_::Switch, public Component {
       if (state) {
         if (!heater_->start_priming()) {
           // Refused: the switch stays off. publish_state(false) would be dropped
-          // as unchanged and the web UI would keep its optimistic On, so mark the
-          // last published state unknown to force the off state out again
+          // as unchanged and the web UI would keep its optimistic On, so force
+          // the off state out again
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2025, 8, 0)
+          // Mark the last published state unknown, publish_state() below sends it
           this->publish_dedup_.next_unknown();
+#else
+          // Older ESPHome has no Deduplicator::next_unknown(), resend directly
+          this->state = false;
+          this->state_callback_.call(false);
+          return;
+#endif
         }
       } else {
         heater_->stop_priming();
